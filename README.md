@@ -1,0 +1,1 @@
+# Drone landing on a moving car simulation (Ardupilot SITL, Gazebo Harmonic, ROS 2 Jazzy)
