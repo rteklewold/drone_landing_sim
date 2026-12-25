@@ -6,8 +6,8 @@ import numpy as np
 import cv2
 from cv_bridge import CvBridge, CvBridgeError
 
-from std_msgs.msg import String
 from sensor_msgs.msg import Image
+from geometry_msgs.msg import PointStamped
 
 class MarkerDetector(Node):
 
@@ -18,6 +18,7 @@ class MarkerDetector(Node):
             '/world/landing_world/model/iris_landing/link/camera_link/sensor/camera/image',
             self.image_callback,
             10)
+        self.publisher = self.create_publisher(PointStamped, 'landing/marker_offset', 10)
         self.bridge = CvBridge()
         self.dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
         self.detector = cv2.aruco.ArucoDetector(self.dictionary, cv2.aruco.DetectorParameters())
@@ -39,24 +40,33 @@ class MarkerDetector(Node):
 
         ids = ids.flatten()
 
-        idx = np.where(ids==0)[0][0]
+        matches = np.where(ids==0)[0]
+
+        if matches.size == 0:
+            return # a marker was detected but not marker with ID 0
+
+        idx = matches[0]
 
         marker_centre = np.mean(corners[idx], axis=1)
         offset = np.asarray([marker_centre[0][0] - msg.width/2, marker_centre[0][1]-msg.height/2])
 
-        side_lengths = np.asarray([])
-        for i in range(1, 4):
-            side_lengths = np.append(side_lengths,np.linalg.norm(corners[idx][0][i] - corners[idx][0][i-1]))
+        pts = corners[idx][0]
 
-        side_lengths = np.append(side_lengths, np.linalg.norm(corners[idx][0][0] - corners[idx][0][3]))
+        marker_size_px = np.linalg.norm(pts-np.roll(pts, -1, axis=0), axis=1).mean()
 
-        marker_size_px = np.mean(side_lengths)
-        print("marker size in px", marker_size_px)
+        #print("marker size in px", marker_size_px)
 
         hgt_m = self.focal_length_px*self.marker_size_m/marker_size_px
-        print("hgt", hgt_m)
-        offset_m = np.asarray([offset[0]*hgt_m/self.focal_length_px, offset[1]*hgt_m/self.focal_length_px])
-        print("offset_m", offset_m)
+        #print("hgt", hgt_m)
+        offset_m = offset*hgt_m/self.focal_length_px
+        #print("offset_m", offset_m)
+        offset_msg = PointStamped();
+
+        offset_msg.header = msg.header
+        offset_msg.point.x = offset_m[0]
+        offset_msg.point.y = offset_m[1]
+        offset_msg.point.z = hgt_m
+        self.publisher.publish(offset_msg)
         cv2.aruco.drawDetectedMarkers(cv_img, corners, ids)
         cv2.imshow("marker", cv_img)
         cv2.waitKey(1)
@@ -68,14 +78,15 @@ def main(args=None):
     rclpy.init(args=args)
 
     marker_detector = MarkerDetector()
-
-    rclpy.spin(marker_detector)
-
-    # Destroy the node explicitly
-    # (optional - otherwise it will be done automatically
-    # when the garbage collector destroys the node object)
-    marker_detector.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(marker_detector)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        marker_detector.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+        cv2.destroyAllWindows()
 
 
 if __name__ == '__main__':
