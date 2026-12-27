@@ -26,15 +26,5 @@ tmux send-keys -t $SESSION:bridge "$ROS; ros2 run ros_gz_bridge parameter_bridge
 tmux new-window -t $SESSION -n detector
 tmux send-keys -t $SESSION:detector "$ROS; $VENV; cd $PROJECT;  python3 src/detect_marker.py" C-m
 
-
-# landing controller
-tmux new-window -t $SESSION -n controller
-tmux send-keys -t $SESSION:controller "$ROS; $VENV; cd $PROJECT" C-m
-tmux send-keys -t $SESSION:controller "python3 src/landing_controller.py"   
-
-# landingroller
-tmux new-window -t $SESSION -n landing_logger
-tmux send-keys -t $SESSION:landing_logger "$ROS; $VENV; cd $PROJECT; python3 src/landing_logger.py" C-m
-
 tmux select-window -t $SESSION:sitl
 tmux attach -t $SESSION

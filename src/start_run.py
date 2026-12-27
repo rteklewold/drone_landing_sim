@@ -139,6 +139,7 @@ def main(takeoff_height, offset, angle):
         drone_starter.arm()
         drone_starter.takeoff(takeoff_height)
         drone_starter.goto(offset, angle, takeoff_height)
+        time.sleep(3)
         drone_starter.enable_landing()
     finally: 
         drone_starter.destroy_node()

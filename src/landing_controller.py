@@ -36,8 +36,10 @@ class LandingController(Node):
                 10)
 
         self.publisher = self.create_publisher(String, 'landing/state', 10)
-        self.kp = 0.1
-        self.vmax = 5.0
+        self.kp = 0.3
+        self.vmax = 2.0
+        self.roll_drone = 0
+        self.pitch_drone = 0
 
         self.landing_enabled = False
 
@@ -82,10 +84,16 @@ class LandingController(Node):
         if self.landing_state == LandingState.FINAL:
             return
         while True:
-            m = self.conn.recv_match(type='GLOBAL_POSITION_INT', blocking=False)
+            m = self.conn.recv_match(blocking=False)
             if m is None:
                 break
-            self.alt_drone = m.relative_alt / 1000.0
+            t = m.get_type()
+            if t== "GLOBAL_POSITION_INT":
+                self.alt_drone = m.relative_alt / 1000.0
+            elif t == "ATTITUDE":
+                self.roll_drone = m.roll
+                self.pitch_drone = m.pitch
+
 
         if self.alt_drone is not None and self.alt_drone > self.final_height:
             self.was_high = True
@@ -126,7 +134,16 @@ class LandingController(Node):
             offset_z = self.last_offset[2]
 
             tol = 0.1*offset_z + 0.1
+
+            self.get_logger().info(f"roll {np.degrees(self.roll_drone):.1f} pitch {np.degrees(self.pitch_drone):.1f}", throttle_duration_sec=1.0)
+            # tilt compensation
+            offset_y = offset_y - self.alt_drone*np.tan(self.pitch_drone) 
+            offset_x = offset_x - self.alt_drone*np.tan(self.roll_drone)
+
             e_horiz = np.sqrt(offset_x*offset_x + offset_y*offset_y)
+
+            vx = -offset_y*self.kp
+            vy = offset_x*self.kp
 
             if e_horiz < tol:
                 vz = 1
@@ -146,8 +163,8 @@ class LandingController(Node):
                     self.get_logger().info("CENTERING")
 
 
-            vx = -offset_y*self.kp
-            vy = offset_x*self.kp
+ 
+       
 
         match self.landing_state :
             case LandingState.LOST:
@@ -164,8 +181,10 @@ class LandingController(Node):
             case LandingState.DESCENDING:
                 vz = 1
 
-        vx = float(np.clip(vx, -self.vmax, self.vmax))
-        vy = float(np.clip(vy, -self.vmax, self.vmax))
+        speed = np.hypot(vx,vy)
+        if speed > self.vmax:
+            vx *= self.vmax/speed
+            vy *= self.vmax/speed
         
         self.conn.mav.set_position_target_local_ned_send(0,
                                                     self.conn.target_system,
