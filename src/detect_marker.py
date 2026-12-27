@@ -21,7 +21,8 @@ class MarkerDetector(Node):
         self.publisher = self.create_publisher(PointStamped, 'landing/marker_offset', 10)
         self.bridge = CvBridge()
         self.dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-        self.detector = cv2.aruco.ArucoDetector(self.dictionary, cv2.aruco.DetectorParameters())
+        params = cv2.aruco.DetectorParameters()
+        self.detector = cv2.aruco.ArucoDetector(self.dictionary, params)
         self.focal_length_px = 585 # f = W/2*tan(hfov/2) - > W = 640, hfov = 1
         self.marker_size_m = 1.5
 
@@ -32,6 +33,11 @@ class MarkerDetector(Node):
             self.get_logger().info(f"Bridge conversion failed: {exc}")
             return
         corners, ids, rejected = self.detector.detectMarkers(cv_img)
+
+        # cv2.aruco.drawDetectedMarkers(cv_img, rejected, borderColor=(100, 0, 255))
+        cv2.aruco.drawDetectedMarkers(cv_img, corners, ids)
+        cv2.imshow("marker", cv_img)
+        cv2.waitKey(1)
 
         if ids is None:
             print("No marker id was found")
@@ -67,9 +73,6 @@ class MarkerDetector(Node):
         offset_msg.point.y = offset_m[1]
         offset_msg.point.z = hgt_m
         self.publisher.publish(offset_msg)
-        cv2.aruco.drawDetectedMarkers(cv_img, corners, ids)
-        cv2.imshow("marker", cv_img)
-        cv2.waitKey(1)
             
       
 
