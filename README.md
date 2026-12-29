@@ -2,6 +2,8 @@
 ### Introduction
 In this project, I made a simulation of a drone landing using ArUco marker. The drone arms, takes off and flies to a start point from which a landing pad with the ArUco marker stays in view and then lands by centering itself thanks to the marker . My main work in this project is implementing and evaluating the landing algorithm.
 
+Here is a link to a demo video of a complete run (takeoff, approach, centering, landing):
+
 [![Demo video](docs/demo_thumbnail.png)](https://www.youtube.com/watch?v=FKKXmUO-yDI)
 
 ### Architecture
