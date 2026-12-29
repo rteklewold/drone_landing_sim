@@ -8,6 +8,10 @@ Here is a link to a demo video of a complete run (takeoff, approach, centering, 
 
 ### Architecture
 
+![ROS graph](docs/rosgraph.png)
+
+*ROS 2 graph of the landing system*
+
 ### Method
 First I generated an ArUco marker using OpenCV and used it as a texture on the 2m x 2m landing pad:
 
