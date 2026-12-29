@@ -1,9 +1,10 @@
-# Drone landing using visual marker simulation (Ardupilot SITL, Gazebo Harmonic, ROS 2 Jazzy)
-
-In this project, I made a simulation of a drone landing using ArUco marker. The drone arms, takes off and goes to a certain way point where the drone will still have the pad with the ArUco marker in view and the lands by centering itself thanks to the marker . My main work in this project is implementing and evaluating the landing algorithm.
+# Visual-marker drone landing in simulation (Ardupilot SITL, Gazebo Harmonic, ROS 2 Jazzy)
+### Introduction
+In this project, I made a simulation of a drone landing using ArUco marker. The drone arms, takes off and flies to a start point from which a landing pad with the ArUco marker stays in view and then lands by centering itself thanks to the marker . My main work in this project is implementing and evaluating the landing algorithm.
 
 link to demo video
 
+### Architecture
 
 ### Method
 First I generated an ArUco marker using OpenCV and used it as a texture on the 2m x 2m landing pad:
@@ -28,8 +29,9 @@ f = \frac{W/2}{\tan({hfov/2})}
 $$
 
 $$
-\text{offset}_m = \frac{\text{offset}_{px}\,Z}{f}
+\text{offset}_m = \frac{\text{offset}_{px} \cdot Z}{f}
 $$ 
+
 where $Z$ is the height of the drone in métre with respect to the landing pad and can be calculated as:
 
 $$
@@ -42,17 +44,10 @@ At 10 Hz, the landing algorithm will estimate the horizontal offset $\text{offse
 
 The controller has a state machine depending on different conditions. The state machine contains the following states : LOST, DESCENDING, CENTERING, FINAL
 
-* **LOST**: The last offset received from the marker detector is outdated which can occur either because of communication problem or the detector being unable to detect the marker. The controller will send a zero velocity command in this state or if lost for more than 2 seconds, it climbs the drone until 8m in order to recover the marker. 
-
-
+* **LOST**: The last offset received from the marker detector is outdated which can occur either because of communication problem or the detector being unable to detect the marker. The controller will send a zero velocity command at first, then if lost for more than 2 seconds, it climbs the drone until 8m in order to recover the marker. 
 * **DESCENDING**: The drone is centered enough for a given height. A descent funnel is used to calculate a tolerance .If the horizontal error is below this tolerance (higher tolerance for a higher height), the drone descends at a given $vz$ (here 1 m/sec)
-
 * **CENTERING**: The drone is not centered enough for a given height. The controller sends a 0 $vz$ while sending horizontal velocity commands 
-
-
-* **FINAL**: When the drone's height becomes below $\text{final\_height}=2m$ where the drone camera no longer have the marker in view, the controller finishes the landing by sending once the command mode LAND to the drone. This mode of arducopter just lands the drone by keeping the last horizontal positon. 
-
-
+* **FINAL**: When the drone's height becomes below `final_height`=2m where the drone camera no longer have the marker fully in view, the controller finishes the landing by sending once the command mode LAND to the drone. This mode of arducopter just lands the drone by keeping the last horizontal positon. 
 The algorithm sends a velocity command in the body frame of the drone  which is aligned to the current heading of the drone (+X: forward, +Y; right, +Z: down):
 
 $$
@@ -62,3 +57,9 @@ vy &= \text{offset}_{m,x} \cdot k_p \\
 vz &= 1 \text{ (DESCENDING) or } 0 \text{ (CENTERING)}
 \end{aligned}
 $$
+
+### Launching 
+
+### Results
+
+### Limits
