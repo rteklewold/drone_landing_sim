@@ -3,6 +3,7 @@ import subprocess
 import time
 import signal
 import argparse
+import sys
 
 from pathlib import Path
 from results_log import append_run
@@ -21,7 +22,7 @@ def start(run_id, name, command):
     return subprocess.Popen(["bash", "-c", ENV + command],stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 
 def write_failure(run_id, approach_alt, offset_m):
-    row_dict={"run_id": run_id,"approach_alt":approach_alt, "offset": offset_m, "error":"", "status": "KO" }
+    row_dict={"run_id": run_id,"approach_alt":approach_alt, "offset": offset_m, "error":"", "status": "timeout" }
     append_run(csv_path, row_dict)
 
 def stop(proc):
@@ -29,10 +30,14 @@ def stop(proc):
         os.killpg(proc.pid, signal.SIGTERM)
 
 def main(run_id, approach_alt, offset_m, angle_deg):
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(1))
     procs = []
     exit_code = 1
 
     try:
+        for pattern in ["landing_controller", "landing_logger", "start_run.py"]:
+            subprocess.run(["pkill", "-f", pattern])
+        time.sleep(1)
         logger = start(run_id, "logger", f"python3 -u src/landing_logger.py --run_id {run_id} --approach_alt {approach_alt} --offset {offset_m}")
         procs.append(logger)
 
@@ -60,7 +65,7 @@ def main(run_id, approach_alt, offset_m, angle_deg):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Drone starter")
-    parser.add_argument("--run_id", required=True, type=float)
+    parser.add_argument("--run_id", required=True, type=str)
     parser.add_argument("--offset", required=True, type=float)
     parser.add_argument("--approach_alt", required=True, type=float)
     parser.add_argument("--angle_deg", required=True, type=float)

@@ -1,12 +1,64 @@
-# Drone landing on a moving car simulation (Ardupilot SITL, Gazebo Harmonic, ROS 2 Jazzy)
+# Drone landing using visual marker simulation (Ardupilot SITL, Gazebo Harmonic, ROS 2 Jazzy)
 
-Launch gz simulation: 
-```
-gz sim -v4 -r ~/Desktop/ws/drone_landing_sim/worlds/landing_world.sdf
-```
+In this project, I made a simulation of a drone landing using ArUco marker. The drone arms, takes off and goes to a certain way point where the drone will still have the pad with the ArUco marker in view and the lands by centering itself thanks to the marker . My main work in this project is implementing and evaluating the landing algorithm.
 
-Launch SITL:
+link to demo video
 
-```
-sim_vehicle.py -v ArduCopter -f gazebo-iris --model JSON --map --console
-```
+
+### Method
+First I generated an ArUco marker using OpenCV and used it as a texture on the 2m x 2m landing pad:
+
+![Marker](models/landing_pad/materials/textures/marker_0.png)
+
+The marker image is 600x600 px. A 100 px of white boundary on each side improves contrast and detection so the whole pad texture is 800x800px. At 400px/m, the marker itself measures 1.5 m x 1.5 m.  
+
+The algorithm is then to detect the marker using OpenCV which gives as well the four corners of the marker. The center of the marker is then assumed to be the average of these 4 corner coordinates. When the drone is correctly centered above the landing pad, the calculated centre of the marker in pixels $(u', v')$ should correspond to 
+$$
+(\frac{W}{2}, \frac{H}{2})
+$$ 
+for an image of size $(W,H)$. So when the drone is not centered on the landing pad, the error/offset in pixels will be :
+$$ 
+(offset_x, offset_y) = (u', v') - (\frac{W}{2}, \frac{H}{2})
+$$
+
+Using pinhole model, the offset in pixels can be converted into offset in metres. Considering square pixels , the focal length can be calculated as follow:
+
+$$
+f = \frac{W/2}{\tan({hfov/2})}
+$$
+
+$$
+\text{offset}_m = \frac{\text{offset}_{px}\,Z}{f}
+$$ 
+where $Z$ is the height of the drone in métre with respect to the landing pad and can be calculated as:
+
+$$
+Z = \frac{f\,M}{m}
+$$ 
+
+where $M$ is the size of one side of marker in metre and $m$ is the size of that side in pixels in the image .
+
+At 10 Hz, the landing algorithm will estimate the horizontal offset $\text{offset}_m$ and the height of the drone $Z$. It then sends velocity commands to the drone in order to regulate the horizontal offset and descend the drone when a funnel condition is met.
+
+The controller has a state machine depending on different conditions. The state machine contains the following states : LOST, DESCENDING, CENTERING, FINAL
+
+* **LOST**: The last offset received from the marker detector is outdated which can occur either because of communication problem or the detector being unable to detect the marker. The controller will send a zero velocity command in this state or if lost for more than 2 seconds, it climbs the drone until 8m in order to recover the marker. 
+
+
+* **DESCENDING**: The drone is centered enough for a given height. A descent funnel is used to calculate a tolerance .If the horizontal error is below this tolerance (higher tolerance for a higher height), the drone descends at a given $vz$ (here 1 m/sec)
+
+* **CENTERING**: The drone is not centered enough for a given height. The controller sends a 0 $vz$ while sending horizontal velocity commands 
+
+
+* **FINAL**: When the drone's height becomes below $\text{final\_height}=2m$ where the drone camera no longer have the marker in view, the controller finishes the landing by sending once the command mode LAND to the drone. This mode of arducopter just lands the drone by keeping the last horizontal positon. 
+
+
+The algorithm sends a velocity command in the body frame of the drone  which is aligned to the current heading of the drone (+X: forward, +Y; right, +Z: down):
+
+$$
+\begin{aligned}
+vx &= -\,\text{offset}_{m,y} \cdot k_p \\
+vy &= \text{offset}_{m,x} \cdot k_p \\
+vz &= 1 \text{ (DESCENDING) or } 0 \text{ (CENTERING)}
+\end{aligned}
+$$

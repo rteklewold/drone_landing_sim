@@ -60,7 +60,7 @@ class LandingLogger(Node):
         if not armed and self.was_armed and self.final_seen and not self.run_done:
             poses = get_poses("iris_landing", "landing_pad")
             error = get_error(poses)
-            append_run(self.csv_path, row_dict={"run_id": self.run_id,"approach_alt": self.approach_alt, "offset": self.offset, "error":error, "status": "OK"})
+            append_run(self.csv_path, row_dict={"run_id": self.run_id,"approach_alt": self.approach_alt, "offset": self.offset, "error":error, "status": "completed"})
             self.run_done = True
             self.get_logger().info(f"error {error}")
 
@@ -82,7 +82,7 @@ def main(run_id, offset, approach_alt):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Drone starter")
-    parser.add_argument("--run_id", required=True, type=float)
+    parser.add_argument("--run_id", required=True, type=str)
     parser.add_argument("--offset", required=True, type=float)
     parser.add_argument("--approach_alt", required=True, type=float)
     args = parser.parse_args()
