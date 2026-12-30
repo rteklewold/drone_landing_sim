@@ -8,19 +8,36 @@ Here is a link to a demo video of a complete run (takeoff, approach, centering, 
 
 ### Architecture
 
+Below is the whole architecture of the simulation project:
+
 ```mermaid
 flowchart LR
-    G["Gazebo<br/>world + camera"] -->|"image"| B["ros_gz_bridge"]
-    B -->|"/image"| D["detect_marker"]
-    D -->|"offset"| C["landing_controller"]
+    G["Gazebo<br/>World + Drone + Camera"] -->|"image"| B["ros_gz_bridge"]
+    B -->|"/image"| D["Marker Detector"]
+    D -->|"offset"| C["Landing Controller"]
     C -->|"velocity cmds, LAND (MAVLink)"| A["ArduPilot SITL"]
     A <-->|"JSON plugin"| G
-    C -->|"/landing/state"| L["landing_logger"]
+    C -->|"/landing/state"| L["Landing Logger"]
     G -.->|"ground-truth poses"| L
 ```
+<br>
+
+The following table summarises briefly the role of each component:
+
+| Component | Role |
+|---|---|
+| Gazebo | physics, drone, camera |
+| ros_gz_bridge | Converts Gazebo camera image to ROS image |
+| Marker detector | Calculates marker offset and size |
+| Landing Controller | Updates state machine and sends velocity commands |
+| Landing Logger | Records final landing error |
+| ArduPilot SITL | Simulated flight controller (ArduCopter firmware); flies the simulated drone from MAVLink commands |
+<br>
+
+The ROS 2 part of this architecture, as shown by `rqt_graph`:
+
 ![ROS graph](docs/rosgraph.png)
 
-*ROS 2 graph of the landing system*
 
 ### Method
 First I generated an ArUco marker using OpenCV and used it as a texture on the 2m x 2m landing pad:
@@ -92,7 +109,32 @@ Before it, $k_p$ had to be kept at 0.1 at that height to avoid oscillation which
 
 
 ### Launching 
-For a single run, launch first gazebo, sitl, marker_detector, ros gz bridge 
+
+Prerequisites: Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic, ArduPilot (4.7 or later) with ardupilot_gazebo, and the Python packages (numpy<2, pandas, opencv, pymavlink).
+
+* For a single run, launch.sh starts, in tmux windows, Gazebo, ArduPilot SITL, the ROS–Gazebo bridge and the marker detector. From the repository root, run:
+
+```
+./scripts/launch.sh
+```
+Wait until sitl is ready and then on another terminal:
+
+```
+source ~/venv-landing/bin/activate
+python3 scripts/run_one.py --run_id=000 --approach_alt=30 --offset=10 --angle_deg=90
+```
+To stop simulation : 
+
+```
+./scripts/stop.sh
+```
+
+* For a batch, set the altitudes and number of runs in run_batch.py and then run:
+
+```
+source ~/venv-landing/bin/activate
+python3 scripts/run_batch.py
+```
 
 ### Results
 
