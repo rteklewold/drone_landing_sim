@@ -20,10 +20,8 @@ First I generated an ArUco marker using OpenCV and used it as a texture on the 2
 The marker image is 600x600 px. A 100 px of white boundary on each side improves contrast and detection so the whole pad texture is 800x800px. At 400px/m, the marker itself measures 1.5 m x 1.5 m.  
 
 The algorithm is then to detect the marker using OpenCV which gives as well the four corners of the marker. The center of the marker is then assumed to be the average of these 4 corner coordinates. When the drone is correctly centered above the landing pad, the calculated centre of the marker in pixels $(u', v')$ should correspond to 
-$$
-(\frac{W}{2}, \frac{H}{2})
-$$ 
-for an image of size $(W,H)$. So when the drone is not centered on the landing pad, the error/offset in pixels will be :
+$(\frac{W}{2}, \frac{H}{2})$ for an image of size $(W,H)$. So when the drone is not centered on the landing pad, the error/offset in pixels will be :
+
 $$ 
 (offset_x, offset_y) = (u', v') - (\frac{W}{2}, \frac{H}{2})
 $$
@@ -46,7 +44,7 @@ $$
 
 where $M$ is the size of one side of marker in metre and $m$ is the size of that side in pixels in the image .
 
-At 10 Hz, the landing algorithm will estimate the horizontal offset $\text{offset}_m$ and the height of the drone $Z$. It then sends velocity commands to the drone in order to regulate the horizontal offset and descend the drone when a funnel condition is met.
+At 10 Hz, the landing algorithm estimates the horizontal offset $\text{offset}_m$ and the height of the drone $Z$ and corrects the offset for the drone's tilt (roll and pitch, see tilt compensation below). It then sends velocity commands to regulate the horizontal offset and lets the drone descend only when a funnel condition is met.
 
 The controller has a state machine depending on different conditions. The state machine contains the following states : LOST, DESCENDING, CENTERING, FINAL
 
@@ -63,6 +61,25 @@ vy &= \text{offset}_{m,x} \cdot k_p \\
 vz &= 1 \text{ (DESCENDING) or } 0 \text{ (CENTERING)}
 \end{aligned}
 $$
+#### Tilt compensation
+When the drone tilts (roll, pitch or both), the camera axis is no longer vertical, so the marker shifts in the image even when the drone is exactly above the pad. A tilt $\theta$ at a height $h$ shifts the marker by about:
+
+$$
+\Delta = h \cdot \tan\theta
+$$
+
+The shift grows with the height. It also creates a feedback loop: the controller commands a velocity, the drone tilts to execute it, the tilt makes the marker appear off-centre, and the controller reads this as additional error. At high gain this made the drone oscillate. To remove the effect, the offset is corrected before the control law, using the roll, pitch and height of the drone from the autopilot:
+
+$$
+\begin{aligned}
+\text{offset}_{m,x} &\leftarrow \text{offset}_{m,x} - h \cdot \tan(\text{roll}) \\
+\text{offset}_{m,y} &\leftarrow \text{offset}_{m,y} - h \cdot \tan(\text{pitch}) \\
+\end{aligned}
+$$
+
+With this correction, $k_p$ could be raised to 0.3 at 30 m without oscillation. 
+Before it, $k_p$ had to be kept at 0.1 at that height to avoid oscillation which made the drone react slowly to the error.
+
 
 ### Launching 
 
