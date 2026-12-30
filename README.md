@@ -8,6 +8,16 @@ Here is a link to a demo video of a complete run (takeoff, approach, centering, 
 
 ### Architecture
 
+```mermaid
+flowchart LR
+    G["Gazebo<br/>world + camera"] -->|"image"| B["ros_gz_bridge"]
+    B -->|"/image"| D["detect_marker"]
+    D -->|"offset"| C["landing_controller"]
+    C -->|"velocity cmds, LAND (MAVLink)"| A["ArduPilot SITL"]
+    A <-->|"JSON plugin"| G
+    C -->|"/landing/state"| L["landing_logger"]
+    G -.->|"ground-truth poses"| L
+```
 ![ROS graph](docs/rosgraph.png)
 
 *ROS 2 graph of the landing system*
@@ -82,6 +92,7 @@ Before it, $k_p$ had to be kept at 0.1 at that height to avoid oscillation which
 
 
 ### Launching 
+For a single run, launch first gazebo, sitl, marker_detector, ros gz bridge 
 
 ### Results
 
